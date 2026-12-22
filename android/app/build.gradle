@@ -1,0 +1,81 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader("UTF-8") { reader ->
+        localProperties.load(reader)
+    }
+}
+
+// نسخه قفل است: versionCode=2 / versionName=1.0.1
+def roojinoVersionCode = 2
+def roojinoVersionName = "1.0.1"
+
+// امضا از متغیرهای Codemagic (CM_*) یا نام‌های قدیمی؛ اگر نبود fallback به debug
+def env = { String a, String b -> System.getenv(a) ?: System.getenv(b) }
+def ksPath = env("CM_KEYSTORE_PATH", "KEYSTORE_PATH")
+def ksPassword = env("CM_KEYSTORE_PASSWORD", "KEYSTORE_PASSWORD")
+def ksAlias = env("CM_KEY_ALIAS", "KEY_ALIAS")
+def ksKeyPassword = env("CM_KEY_PASSWORD", "KEY_PASSWORD")
+def hasReleaseKey = ksPath != null && ksPassword != null && ksAlias != null &&
+        ksKeyPassword != null && new File(ksPath).exists()
+
+android {
+    namespace "com.roojino.app"
+    compileSdk 36
+    ndkVersion flutter.ndkVersion
+
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = "1.8"
+    }
+
+    defaultConfig {
+        applicationId "com.roojino.app"
+        minSdkVersion 23
+        targetSdkVersion 34
+        versionCode roojinoVersionCode
+        versionName roojinoVersionName
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile file(ksPath)
+                storePassword ksPassword
+                keyAlias ksAlias
+                keyPassword ksKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+        }
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.0.4"
+}
+
+flutter {
+    source "../.."
+}
